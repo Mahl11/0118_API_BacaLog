@@ -61,6 +61,29 @@ async function runTests() {
       );
     });
 
+    await testCase(
+      "GET /api/bacaan?kategori_id=1&status_baca=Sedang%20Dibaca tanpa token ditolak HTTP 401",
+      async () => {
+        const res = await fetch(
+          `${baseUrl}/api/bacaan?kategori_id=1&status_baca=Sedang%20Dibaca`,
+        );
+        assert.strictEqual(res.status, 401);
+      },
+    );
+
+    await testCase(
+      "GET /api/bacaan?kategori_id=1&status_baca=Sedang%20Dibaca dengan Bearer token palsu ditolak HTTP 401",
+      async () => {
+        const res = await fetch(
+          `${baseUrl}/api/bacaan?kategori_id=1&status_baca=Sedang%20Dibaca`,
+          {
+            headers: { Authorization: "Bearer token_palsu_123" },
+          },
+        );
+        assert.strictEqual(res.status, 401);
+      },
+    );
+
     await testCase("GET /api/health mengembalikan status service JSON", async () => {
       const res = await fetch(`${baseUrl}/api/health`);
       assert.ok(
