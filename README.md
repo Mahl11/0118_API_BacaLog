@@ -67,7 +67,7 @@
 | **Kategori** | `POST` | `/api/kategori` | Bearer JWT | Tambah kategori topik baru |
 | **Kategori** | `PUT` | `/api/kategori/{id}` | Bearer JWT | Ubah data kategori topik |
 | **Kategori** | `DELETE` | `/api/kategori/{id}` | Bearer JWT | Hapus kategori topik (`CASCADE`) |
-| **Bacaan** | `GET` | `/api/bacaan?search=&status_baca=` | Bearer JWT | Daftar, pencarian, & filter status baca |
+| **Bacaan** | `GET` | `/api/bacaan?search=&status_baca=&kategori_id=` | Bearer JWT | Daftar, pencarian, filter folder kategori, & status baca |
 | **Bacaan** | `POST` | `/api/bacaan` | Bearer JWT | Tambah bahan bacaan baru |
 | **Bacaan** | `PUT` | `/api/bacaan/{id}` | Bearer JWT | Ubah bahan bacaan & status |
 | **Bacaan** | `DELETE` | `/api/bacaan/{id}` | Bearer JWT | Hapus bahan bacaan (`CASCADE`) |
@@ -114,7 +114,7 @@
 | Pertemuan | Tanggal | Ringkasan Progres | Commit Hash |
 |---|---|---|---|
 | **Pertemuan 9** | 28 November 2026 | Pemisahan & modularisasi backend API (`config`, `middleware`, `controllers`, `routes`, `tests`), verifikasi 28 endpoint REST API (27 endpoint SRS + `/api/health`), dan smoke test otomatis (`22/22` lulus). | `c22fef3`, `ebd86a4`, `e61f033`, `7f4dfe1`, `8fdad82`, `a6d3c3a`, `85ba124`, `a26820e`, `4a57ca7` |
-| **Pertemuan 10** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
+| **Pertemuan 10** | 2 Desember 2026 | Penambahan cakupan smoke test filter folder `kategori_id` pada `GET /api/bacaan` (24/24 lulus) serta pembaruan dokumentasi parameter endpoint API agar selaras dengan SRS v1.1 dan fitur foldering aplikasi mobile. | `f50d796` |
 | **Pertemuan 11** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
 | **Pertemuan 12** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
 | **Pertemuan 13** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
