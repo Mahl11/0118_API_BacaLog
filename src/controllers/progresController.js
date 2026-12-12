@@ -1,4 +1,57 @@
 const dbPool = require("../config/db");
+const {
+  safeQueryString,
+  validateRequiredText,
+  parseStrictPositiveInt,
+  validateRequiredIsoDate,
+} = require("../utils/validators");
+
+function validateProgresPayload(body) {
+  const {
+    bacaan_id,
+    tanggal_baca,
+    halaman_dicapai,
+    ringkasan_materi,
+    target_harian,
+  } = body || {};
+
+  const bacaanCheck = parseStrictPositiveInt(bacaan_id, "Bahan bacaan");
+  if (bacaanCheck.error) return { error: bacaanCheck.error };
+
+  const tanggalCheck = validateRequiredIsoDate(tanggal_baca, "Tanggal baca");
+  if (tanggalCheck.error) return { error: tanggalCheck.error };
+
+  const halCheck = parseStrictPositiveInt(halaman_dicapai, "Halaman dicapai");
+  if (halCheck.error) return { error: halCheck.error };
+
+  const ringkasanCheck = validateRequiredText(
+    ringkasan_materi,
+    "Ringkasan materi",
+    10000,
+  );
+  if (ringkasanCheck.error) return { error: ringkasanCheck.error };
+
+  let targetFinal = halCheck.value;
+  if (
+    target_harian !== undefined &&
+    target_harian !== null &&
+    String(target_harian).trim() !== ""
+  ) {
+    const targetCheck = parseStrictPositiveInt(target_harian, "Target harian");
+    if (targetCheck.error) return { error: targetCheck.error };
+    targetFinal = targetCheck.value;
+  }
+
+  return {
+    value: {
+      bacaanId: bacaanCheck.value,
+      tanggalBaca: tanggalCheck.value,
+      halamanDicapai: halCheck.value,
+      ringkasanMateri: ringkasanCheck.value,
+      targetHarian: targetFinal,
+    },
+  };
+}
 
 // Sinkronisasi otomatis status bahan_bacaan berdasarkan capaian halaman terbaru
 async function syncBacaanStatus(bacaanId, halamanDicapai, bacaanItem) {
@@ -22,8 +75,8 @@ async function syncBacaanStatus(bacaanId, halamanDicapai, bacaanItem) {
 async function getProgresList(req, res) {
   try {
     const userId = req.user.id;
-    const search = req.query.search || "";
-    const bacaanId = req.query.bacaan_id || "";
+    const search = safeQueryString(req.query.search);
+    const bacaanId = safeQueryString(req.query.bacaan_id);
 
     let sql = `
       SELECT cp.id, cp.user_id, cp.bacaan_id, cp.tanggal_baca,
@@ -65,40 +118,21 @@ async function getProgresList(req, res) {
 async function createProgres(req, res) {
   try {
     const userId = req.user.id;
+    const parsed = validateProgresPayload(req.body);
+    if (parsed.error) {
+      return res.status(400).json({ status: "error", message: parsed.error });
+    }
     const {
-      bacaan_id,
-      tanggal_baca,
-      halaman_dicapai,
-      ringkasan_materi,
-      target_harian,
-    } = req.body;
-
-    if (
-      !bacaan_id ||
-      !tanggal_baca ||
-      halaman_dicapai === undefined ||
-      !ringkasan_materi
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message:
-          "Bahan bacaan, tanggal baca, halaman dicapai, dan ringkasan materi wajib diisi",
-      });
-    }
-
-    const hal = parseInt(halaman_dicapai, 10);
-    if (isNaN(hal) || hal <= 0) {
-      return res.status(400).json({
-        status: "error",
-        message: "Halaman dicapai harus berupa angka lebih dari 0",
-      });
-    }
-
-    const target = target_harian ? parseInt(target_harian, 10) : hal;
+      bacaanId,
+      tanggalBaca,
+      halamanDicapai,
+      ringkasanMateri,
+      targetHarian,
+    } = parsed.value;
 
     const [bacaanCheck] = await dbPool.query(
       "SELECT id, total_halaman, status_baca FROM bahan_bacaan WHERE id = ? AND user_id = ?",
-      [bacaan_id, userId],
+      [bacaanId, userId],
     );
     if (bacaanCheck.length === 0) {
       return res.status(400).json({
@@ -111,15 +145,15 @@ async function createProgres(req, res) {
       "INSERT INTO catatan_progres (user_id, bacaan_id, tanggal_baca, halaman_dicapai, ringkasan_materi, target_harian) VALUES (?, ?, ?, ?, ?, ?)",
       [
         userId,
-        bacaan_id,
-        tanggal_baca.trim(),
-        hal,
-        ringkasan_materi.trim(),
-        isNaN(target) ? 0 : target,
+        bacaanId,
+        tanggalBaca,
+        halamanDicapai,
+        ringkasanMateri,
+        targetHarian,
       ],
     );
 
-    await syncBacaanStatus(bacaan_id, hal, bacaanCheck[0]);
+    await syncBacaanStatus(bacaanId, halamanDicapai, bacaanCheck[0]);
 
     res.status(201).json({
       status: "success",
@@ -135,41 +169,29 @@ async function createProgres(req, res) {
 async function updateProgres(req, res) {
   try {
     const userId = req.user.id;
-    const progresId = req.params.id;
+    const idCheck = parseStrictPositiveInt(
+      req.params.id,
+      "ID catatan progres",
+    );
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
+
+    const parsed = validateProgresPayload(req.body);
+    if (parsed.error) {
+      return res.status(400).json({ status: "error", message: parsed.error });
+    }
     const {
-      bacaan_id,
-      tanggal_baca,
-      halaman_dicapai,
-      ringkasan_materi,
-      target_harian,
-    } = req.body;
-
-    if (
-      !bacaan_id ||
-      !tanggal_baca ||
-      halaman_dicapai === undefined ||
-      !ringkasan_materi
-    ) {
-      return res.status(400).json({
-        status: "error",
-        message:
-          "Bahan bacaan, tanggal baca, halaman dicapai, dan ringkasan materi wajib diisi",
-      });
-    }
-
-    const hal = parseInt(halaman_dicapai, 10);
-    if (isNaN(hal) || hal <= 0) {
-      return res.status(400).json({
-        status: "error",
-        message: "Halaman dicapai harus berupa angka lebih dari 0",
-      });
-    }
-
-    const target = target_harian ? parseInt(target_harian, 10) : hal;
+      bacaanId,
+      tanggalBaca,
+      halamanDicapai,
+      ringkasanMateri,
+      targetHarian,
+    } = parsed.value;
 
     const [bacaanCheck] = await dbPool.query(
       "SELECT id, total_halaman, status_baca FROM bahan_bacaan WHERE id = ? AND user_id = ?",
-      [bacaan_id, userId],
+      [bacaanId, userId],
     );
     if (bacaanCheck.length === 0) {
       return res.status(400).json({
@@ -181,12 +203,12 @@ async function updateProgres(req, res) {
     const [result] = await dbPool.query(
       "UPDATE catatan_progres SET bacaan_id = ?, tanggal_baca = ?, halaman_dicapai = ?, ringkasan_materi = ?, target_harian = ? WHERE id = ? AND user_id = ?",
       [
-        bacaan_id,
-        tanggal_baca.trim(),
-        hal,
-        ringkasan_materi.trim(),
-        isNaN(target) ? 0 : target,
-        progresId,
+        bacaanId,
+        tanggalBaca,
+        halamanDicapai,
+        ringkasanMateri,
+        targetHarian,
+        idCheck.value,
         userId,
       ],
     );
@@ -198,7 +220,7 @@ async function updateProgres(req, res) {
       });
     }
 
-    await syncBacaanStatus(bacaan_id, hal, bacaanCheck[0]);
+    await syncBacaanStatus(bacaanId, halamanDicapai, bacaanCheck[0]);
 
     res.json({
       status: "success",
@@ -213,11 +235,17 @@ async function updateProgres(req, res) {
 async function deleteProgres(req, res) {
   try {
     const userId = req.user.id;
-    const progresId = req.params.id;
+    const idCheck = parseStrictPositiveInt(
+      req.params.id,
+      "ID catatan progres",
+    );
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
 
     const [result] = await dbPool.query(
       "DELETE FROM catatan_progres WHERE id = ? AND user_id = ?",
-      [progresId, userId],
+      [idCheck.value, userId],
     );
 
     if (result.affectedRows === 0) {

@@ -1,7 +1,46 @@
 const bcrypt = require("bcrypt");
 const dbPool = require("../config/db");
+const {
+  safeQueryString,
+  validateRequiredText,
+  validateOptionalText,
+  validateOptionalIsoDate,
+  validatePassword,
+  parseStrictPositiveInt,
+} = require("../utils/validators");
 
 const VALID_FOKUS_STATUS = ["Aktif", "Selesai"];
+
+function validateFokusPayload(body) {
+  const { fokus_materi, keterangan, target_selesai, status_fokus } =
+    body || {};
+
+  const materiCheck = validateRequiredText(
+    fokus_materi,
+    "Fokus materi belajar",
+    150,
+  );
+  if (materiCheck.error) return { error: materiCheck.error };
+
+  const ketCheck = validateOptionalText(keterangan, "Keterangan", 5000);
+  if (ketCheck.error) return { error: ketCheck.error };
+
+  const targetCheck = validateOptionalIsoDate(target_selesai, "Target selesai");
+  if (targetCheck.error) return { error: targetCheck.error };
+
+  const statusFinal = VALID_FOKUS_STATUS.includes(status_fokus)
+    ? status_fokus
+    : "Aktif";
+
+  return {
+    value: {
+      fokusMateri: materiCheck.value,
+      keterangan: ketCheck.value,
+      targetSelesai: targetCheck.value,
+      statusFinal,
+    },
+  };
+}
 
 // GET /api/profil
 async function getProfil(req, res) {
@@ -30,26 +69,35 @@ async function getProfil(req, res) {
 async function updateProfil(req, res) {
   try {
     const userId = req.user.id;
-    const { nama, bio_belajar, password_lama, password_baru } = req.body;
+    const { nama, bio_belajar, password_lama, password_baru } = req.body || {};
 
-    if (!nama || nama.trim() === "") {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Nama lengkap tidak boleh kosong" });
+    const namaCheck = validateRequiredText(nama, "Nama lengkap", 100);
+    if (namaCheck.error) {
+      return res.status(400).json({ status: "error", message: namaCheck.error });
     }
 
-    if (password_baru && password_baru.trim() !== "") {
-      if (!password_lama) {
+    const bioCheck = validateOptionalText(bio_belajar, "Bio belajar", 255);
+    if (bioCheck.error) {
+      return res.status(400).json({ status: "error", message: bioCheck.error });
+    }
+
+    const hasNewPassword =
+      password_baru !== undefined &&
+      password_baru !== null &&
+      String(password_baru).trim() !== "";
+
+    if (hasNewPassword) {
+      if (typeof password_lama !== "string" || password_lama.trim() === "") {
         return res.status(400).json({
           status: "error",
           message: "Kata sandi lama wajib diisi untuk verifikasi",
         });
       }
-      if (password_baru.trim().length < 6) {
-        return res.status(400).json({
-          status: "error",
-          message: "Kata sandi baru minimal 6 karakter",
-        });
+      const newPwCheck = validatePassword(password_baru, "Kata sandi baru");
+      if (newPwCheck.error) {
+        return res
+          .status(400)
+          .json({ status: "error", message: newPwCheck.error });
       }
 
       const [users] = await dbPool.query(
@@ -62,31 +110,25 @@ async function updateProfil(req, res) {
           .json({ status: "error", message: "Pengguna tidak ditemukan" });
       }
 
-      const isMatch = await bcrypt.compare(password_lama, users[0].password);
+      const isMatch = await bcrypt.compare(
+        password_lama.trim(),
+        users[0].password,
+      );
       if (!isMatch) {
         return res
           .status(401)
           .json({ status: "error", message: "Kata sandi lama salah" });
       }
 
-      const hashed = await bcrypt.hash(password_baru.trim(), 10);
+      const hashed = await bcrypt.hash(newPwCheck.value, 10);
       await dbPool.query(
         "UPDATE users SET nama = ?, bio_belajar = ?, password = ? WHERE id = ?",
-        [
-          nama.trim(),
-          bio_belajar ? bio_belajar.trim() : null,
-          hashed,
-          userId,
-        ],
+        [namaCheck.value, bioCheck.value, hashed, userId],
       );
     } else {
       await dbPool.query(
         "UPDATE users SET nama = ?, bio_belajar = ? WHERE id = ?",
-        [
-          nama.trim(),
-          bio_belajar ? bio_belajar.trim() : null,
-          userId,
-        ],
+        [namaCheck.value, bioCheck.value, userId],
       );
     }
 
@@ -108,7 +150,7 @@ async function updateProfil(req, res) {
 async function getFokusList(req, res) {
   try {
     const userId = req.user.id;
-    const search = req.query.search || "";
+    const search = safeQueryString(req.query.search);
 
     let sql =
       "SELECT id, user_id, fokus_materi, keterangan, target_selesai, status_fokus, created_at FROM catatan_fokus WHERE user_id = ?";
@@ -137,28 +179,16 @@ async function getFokusList(req, res) {
 async function createFokus(req, res) {
   try {
     const userId = req.user.id;
-    const { fokus_materi, keterangan, target_selesai, status_fokus } = req.body;
-
-    if (!fokus_materi || fokus_materi.trim() === "") {
-      return res.status(400).json({
-        status: "error",
-        message: "Fokus materi belajar tidak boleh kosong",
-      });
+    const parsed = validateFokusPayload(req.body);
+    if (parsed.error) {
+      return res.status(400).json({ status: "error", message: parsed.error });
     }
-
-    const statusFinal = VALID_FOKUS_STATUS.includes(status_fokus)
-      ? status_fokus
-      : "Aktif";
+    const { fokusMateri, keterangan, targetSelesai, statusFinal } =
+      parsed.value;
 
     const [result] = await dbPool.query(
       "INSERT INTO catatan_fokus (user_id, fokus_materi, keterangan, target_selesai, status_fokus) VALUES (?, ?, ?, ?, ?)",
-      [
-        userId,
-        fokus_materi.trim(),
-        keterangan ? keterangan.trim() : null,
-        target_selesai ? target_selesai.trim() : null,
-        statusFinal,
-      ],
+      [userId, fokusMateri, keterangan, targetSelesai, statusFinal],
     );
 
     res.status(201).json({
@@ -167,9 +197,9 @@ async function createFokus(req, res) {
       data: {
         id: result.insertId,
         user_id: userId,
-        fokus_materi: fokus_materi.trim(),
-        keterangan: keterangan ? keterangan.trim() : null,
-        target_selesai: target_selesai ? target_selesai.trim() : null,
+        fokus_materi: fokusMateri,
+        keterangan,
+        target_selesai: targetSelesai,
         status_fokus: statusFinal,
       },
     });
@@ -182,28 +212,26 @@ async function createFokus(req, res) {
 async function updateFokus(req, res) {
   try {
     const userId = req.user.id;
-    const fokusId = req.params.id;
-    const { fokus_materi, keterangan, target_selesai, status_fokus } = req.body;
-
-    if (!fokus_materi || fokus_materi.trim() === "") {
-      return res.status(400).json({
-        status: "error",
-        message: "Fokus materi belajar tidak boleh kosong",
-      });
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID catatan fokus");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
     }
 
-    const statusFinal = VALID_FOKUS_STATUS.includes(status_fokus)
-      ? status_fokus
-      : "Aktif";
+    const parsed = validateFokusPayload(req.body);
+    if (parsed.error) {
+      return res.status(400).json({ status: "error", message: parsed.error });
+    }
+    const { fokusMateri, keterangan, targetSelesai, statusFinal } =
+      parsed.value;
 
     const [result] = await dbPool.query(
       "UPDATE catatan_fokus SET fokus_materi = ?, keterangan = ?, target_selesai = ?, status_fokus = ? WHERE id = ? AND user_id = ?",
       [
-        fokus_materi.trim(),
-        keterangan ? keterangan.trim() : null,
-        target_selesai ? target_selesai.trim() : null,
+        fokusMateri,
+        keterangan,
+        targetSelesai,
         statusFinal,
-        fokusId,
+        idCheck.value,
         userId,
       ],
     );
@@ -228,11 +256,14 @@ async function updateFokus(req, res) {
 async function deleteFokus(req, res) {
   try {
     const userId = req.user.id;
-    const fokusId = req.params.id;
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID catatan fokus");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
 
     const [result] = await dbPool.query(
       "DELETE FROM catatan_fokus WHERE id = ? AND user_id = ?",
-      [fokusId, userId],
+      [idCheck.value, userId],
     );
 
     if (result.affectedRows === 0) {

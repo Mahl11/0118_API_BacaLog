@@ -1,4 +1,9 @@
 const dbPool = require("../config/db");
+const {
+  safeQueryString,
+  parseStrictPositiveInt,
+  validateRequiredIsoDate,
+} = require("../utils/validators");
 
 const VALID_STATUS_TARGET = ["Sedang Berjalan", "Tercapai", "Tertunda"];
 
@@ -6,7 +11,7 @@ const VALID_STATUS_TARGET = ["Sedang Berjalan", "Tercapai", "Tertunda"];
 async function getTargetList(req, res) {
   try {
     const userId = req.user.id;
-    const search = req.query.search || "";
+    const search = safeQueryString(req.query.search);
 
     let sql = `
       SELECT t.id, t.user_id, t.bacaan_id, t.target_halaman, t.deadline, t.status_target, t.created_at,
@@ -45,26 +50,31 @@ async function getTargetList(req, res) {
 async function createTarget(req, res) {
   try {
     const userId = req.user.id;
-    const { bacaan_id, target_halaman, deadline, status_target } = req.body;
+    const { bacaan_id, target_halaman, deadline, status_target } =
+      req.body || {};
 
-    if (!bacaan_id || !target_halaman || !deadline) {
-      return res.status(400).json({
-        status: "error",
-        message: "Bahan bacaan, target halaman, dan tenggat waktu wajib diisi",
-      });
+    const bacaanCheck = parseStrictPositiveInt(bacaan_id, "Bahan bacaan");
+    if (bacaanCheck.error) {
+      return res
+        .status(400)
+        .json({ status: "error", message: bacaanCheck.error });
     }
 
-    const hal = parseInt(target_halaman, 10);
-    if (isNaN(hal) || hal <= 0) {
-      return res.status(400).json({
-        status: "error",
-        message: "Target halaman harus berupa angka lebih dari 0",
-      });
+    const halCheck = parseStrictPositiveInt(target_halaman, "Target halaman");
+    if (halCheck.error) {
+      return res.status(400).json({ status: "error", message: halCheck.error });
+    }
+
+    const deadlineCheck = validateRequiredIsoDate(deadline, "Tenggat waktu");
+    if (deadlineCheck.error) {
+      return res
+        .status(400)
+        .json({ status: "error", message: deadlineCheck.error });
     }
 
     const [bacaanRows] = await dbPool.query(
       "SELECT id FROM bahan_bacaan WHERE id = ? AND user_id = ?",
-      [bacaan_id, userId],
+      [bacaanCheck.value, userId],
     );
     if (bacaanRows.length === 0) {
       return res.status(403).json({
@@ -80,7 +90,13 @@ async function createTarget(req, res) {
 
     const [result] = await dbPool.query(
       "INSERT INTO target_baca (user_id, bacaan_id, target_halaman, deadline, status_target) VALUES (?, ?, ?, ?, ?)",
-      [userId, bacaan_id, hal, deadline.trim(), statusFinal],
+      [
+        userId,
+        bacaanCheck.value,
+        halCheck.value,
+        deadlineCheck.value,
+        statusFinal,
+      ],
     );
 
     res.status(201).json({
@@ -89,9 +105,9 @@ async function createTarget(req, res) {
       data: {
         id: result.insertId,
         user_id: userId,
-        bacaan_id,
-        target_halaman: hal,
-        deadline: deadline.trim(),
+        bacaan_id: bacaanCheck.value,
+        target_halaman: halCheck.value,
+        deadline: deadlineCheck.value,
         status_target: statusFinal,
       },
     });
@@ -104,22 +120,24 @@ async function createTarget(req, res) {
 async function updateTarget(req, res) {
   try {
     const userId = req.user.id;
-    const targetId = req.params.id;
-    const { bacaan_id, target_halaman, deadline, status_target } = req.body;
-
-    if (!target_halaman || !deadline) {
-      return res.status(400).json({
-        status: "error",
-        message: "Target halaman dan tenggat waktu wajib diisi",
-      });
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID target");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
     }
 
-    const hal = parseInt(target_halaman, 10);
-    if (isNaN(hal) || hal <= 0) {
-      return res.status(400).json({
-        status: "error",
-        message: "Target halaman harus berupa angka lebih dari 0",
-      });
+    const { bacaan_id, target_halaman, deadline, status_target } =
+      req.body || {};
+
+    const halCheck = parseStrictPositiveInt(target_halaman, "Target halaman");
+    if (halCheck.error) {
+      return res.status(400).json({ status: "error", message: halCheck.error });
+    }
+
+    const deadlineCheck = validateRequiredIsoDate(deadline, "Tenggat waktu");
+    if (deadlineCheck.error) {
+      return res
+        .status(400)
+        .json({ status: "error", message: deadlineCheck.error });
     }
 
     const statusFinal = VALID_STATUS_TARGET.includes(status_target)
@@ -128,12 +146,18 @@ async function updateTarget(req, res) {
 
     let sql =
       "UPDATE target_baca SET target_halaman = ?, deadline = ?, status_target = ?";
-    const params = [hal, deadline.trim(), statusFinal];
+    const params = [halCheck.value, deadlineCheck.value, statusFinal];
 
-    if (bacaan_id) {
+    if (bacaan_id !== undefined && bacaan_id !== null && bacaan_id !== "") {
+      const bacaanCheck = parseStrictPositiveInt(bacaan_id, "Bahan bacaan");
+      if (bacaanCheck.error) {
+        return res
+          .status(400)
+          .json({ status: "error", message: bacaanCheck.error });
+      }
       const [bacaanRows] = await dbPool.query(
         "SELECT id FROM bahan_bacaan WHERE id = ? AND user_id = ?",
-        [bacaan_id, userId],
+        [bacaanCheck.value, userId],
       );
       if (bacaanRows.length === 0) {
         return res.status(403).json({
@@ -142,11 +166,11 @@ async function updateTarget(req, res) {
         });
       }
       sql += ", bacaan_id = ?";
-      params.push(bacaan_id);
+      params.push(bacaanCheck.value);
     }
 
     sql += " WHERE id = ? AND user_id = ?";
-    params.push(targetId, userId);
+    params.push(idCheck.value, userId);
 
     const [result] = await dbPool.query(sql, params);
 
@@ -170,11 +194,14 @@ async function updateTarget(req, res) {
 async function deleteTarget(req, res) {
   try {
     const userId = req.user.id;
-    const targetId = req.params.id;
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID target");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
 
     const [result] = await dbPool.query(
       "DELETE FROM target_baca WHERE id = ? AND user_id = ?",
-      [targetId, userId],
+      [idCheck.value, userId],
     );
 
     if (result.affectedRows === 0) {
