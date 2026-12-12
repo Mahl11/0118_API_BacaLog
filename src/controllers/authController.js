@@ -2,8 +2,11 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const dbPool = require("../config/db");
 const { JWT_SECRET, JWT_REFRESH_SECRET } = require("../config/env");
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const {
+  validateRequiredText,
+  validateEmail,
+  validatePassword,
+} = require("../utils/validators");
 
 function signTokens(userId, email) {
   const accessToken = jwt.sign({ id: userId, email }, JWT_SECRET, {
@@ -18,26 +21,26 @@ function signTokens(userId, email) {
 // POST /api/auth/register
 async function register(req, res) {
   try {
-    const { nama, email, password } = req.body;
+    const { nama, email, password } = req.body || {};
 
-    if (!nama || !email || !password) {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Semua kolom wajib diisi" });
+    const namaCheck = validateRequiredText(nama, "Nama lengkap", 100);
+    if (namaCheck.error) {
+      return res.status(400).json({ status: "error", message: namaCheck.error });
     }
 
-    const cleanEmail = email.trim();
-    if (!EMAIL_REGEX.test(cleanEmail)) {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Format email tidak valid" });
+    const emailCheck = validateEmail(email);
+    if (emailCheck.error) {
+      return res.status(400).json({ status: "error", message: emailCheck.error });
     }
 
-    if (password.trim().length < 6) {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Kata sandi minimal 6 karakter" });
+    const passwordCheck = validatePassword(password, "Kata sandi");
+    if (passwordCheck.error) {
+      return res.status(400).json({ status: "error", message: passwordCheck.error });
     }
+
+    const cleanNama = namaCheck.value;
+    const cleanEmail = emailCheck.value;
+    const cleanPassword = passwordCheck.value;
 
     const [existing] = await dbPool.query(
       "SELECT id FROM users WHERE email = ?",
@@ -49,10 +52,10 @@ async function register(req, res) {
         .json({ status: "error", message: "Email sudah terdaftar" });
     }
 
-    const hashedPassword = await bcrypt.hash(password.trim(), 10);
+    const hashedPassword = await bcrypt.hash(cleanPassword, 10);
     const [result] = await dbPool.query(
       "INSERT INTO users (nama, email, password) VALUES (?, ?, ?)",
-      [nama.trim(), cleanEmail, hashedPassword],
+      [cleanNama, cleanEmail, hashedPassword],
     );
 
     const userId = result.insertId;
@@ -70,7 +73,7 @@ async function register(req, res) {
       refresh_token: refreshToken,
       user: {
         id: userId,
-        nama: nama.trim(),
+        nama: cleanNama,
         email: cleanEmail,
         bio_belajar: "Semangat belajar dan membaca!",
       },
@@ -83,16 +86,20 @@ async function register(req, res) {
 // POST /api/auth/login
 async function login(req, res) {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ status: "error", message: "Email dan kata sandi wajib diisi" });
+    const emailCheck = validateEmail(email);
+    if (emailCheck.error) {
+      return res.status(400).json({ status: "error", message: emailCheck.error });
+    }
+
+    const passwordCheck = validateRequiredText(password, "Kata sandi", 100);
+    if (passwordCheck.error) {
+      return res.status(400).json({ status: "error", message: passwordCheck.error });
     }
 
     const [users] = await dbPool.query("SELECT * FROM users WHERE email = ?", [
-      email.trim(),
+      emailCheck.value,
     ]);
     if (users.length === 0) {
       return res
@@ -101,7 +108,7 @@ async function login(req, res) {
     }
 
     const user = users[0];
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(passwordCheck.value, user.password);
     if (!isMatch) {
       return res
         .status(401)
@@ -135,16 +142,17 @@ async function login(req, res) {
 // POST /api/auth/refresh
 async function refresh(req, res) {
   try {
-    const { refresh_token } = req.body;
-    if (!refresh_token) {
+    const { refresh_token } = req.body || {};
+    if (typeof refresh_token !== "string" || refresh_token.trim() === "") {
       return res
         .status(400)
         .json({ status: "error", message: "Refresh token wajib disertakan" });
     }
+    const cleanToken = refresh_token.trim();
 
     let decoded;
     try {
-      decoded = jwt.verify(refresh_token, JWT_REFRESH_SECRET);
+      decoded = jwt.verify(cleanToken, JWT_REFRESH_SECRET);
     } catch (_err) {
       return res
         .status(403)
@@ -153,7 +161,7 @@ async function refresh(req, res) {
 
     const [users] = await dbPool.query(
       "SELECT id FROM users WHERE id = ? AND refresh_token = ?",
-      [decoded.id, refresh_token],
+      [decoded.id, cleanToken],
     );
     if (users.length === 0) {
       return res

@@ -1,10 +1,16 @@
 const dbPool = require("../config/db");
+const {
+  safeQueryString,
+  validateRequiredText,
+  validateOptionalText,
+  parseStrictPositiveInt,
+} = require("../utils/validators");
 
 // GET /api/kategori
 async function getKategoriList(req, res) {
   try {
     const userId = req.user.id;
-    const search = req.query.search || "";
+    const search = safeQueryString(req.query.search);
 
     let sql = `
       SELECT k.id, k.user_id, k.nama_topik, k.deskripsi, k.created_at,
@@ -36,17 +42,27 @@ async function getKategoriList(req, res) {
 async function createKategori(req, res) {
   try {
     const userId = req.user.id;
-    const { nama_topik, deskripsi } = req.body;
+    const { nama_topik, deskripsi } = req.body || {};
 
-    if (!nama_topik || nama_topik.trim() === "") {
+    const namaCheck = validateRequiredText(
+      nama_topik,
+      "Nama kategori topik",
+      100,
+    );
+    if (namaCheck.error) {
+      return res.status(400).json({ status: "error", message: namaCheck.error });
+    }
+
+    const deskripsiCheck = validateOptionalText(deskripsi, "Deskripsi", 5000);
+    if (deskripsiCheck.error) {
       return res
         .status(400)
-        .json({ status: "error", message: "Nama kategori topik wajib diisi" });
+        .json({ status: "error", message: deskripsiCheck.error });
     }
 
     const [result] = await dbPool.query(
       "INSERT INTO kategori_topik (user_id, nama_topik, deskripsi) VALUES (?, ?, ?)",
-      [userId, nama_topik.trim(), deskripsi ? deskripsi.trim() : null],
+      [userId, namaCheck.value, deskripsiCheck.value],
     );
 
     res.status(201).json({
@@ -63,23 +79,31 @@ async function createKategori(req, res) {
 async function updateKategori(req, res) {
   try {
     const userId = req.user.id;
-    const kategoriId = req.params.id;
-    const { nama_topik, deskripsi } = req.body;
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID kategori");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
+    const { nama_topik, deskripsi } = req.body || {};
 
-    if (!nama_topik || nama_topik.trim() === "") {
+    const namaCheck = validateRequiredText(
+      nama_topik,
+      "Nama kategori topik",
+      100,
+    );
+    if (namaCheck.error) {
+      return res.status(400).json({ status: "error", message: namaCheck.error });
+    }
+
+    const deskripsiCheck = validateOptionalText(deskripsi, "Deskripsi", 5000);
+    if (deskripsiCheck.error) {
       return res
         .status(400)
-        .json({ status: "error", message: "Nama kategori topik wajib diisi" });
+        .json({ status: "error", message: deskripsiCheck.error });
     }
 
     const [result] = await dbPool.query(
       "UPDATE kategori_topik SET nama_topik = ?, deskripsi = ? WHERE id = ? AND user_id = ?",
-      [
-        nama_topik.trim(),
-        deskripsi ? deskripsi.trim() : null,
-        kategoriId,
-        userId,
-      ],
+      [namaCheck.value, deskripsiCheck.value, idCheck.value, userId],
     );
 
     if (result.affectedRows === 0) {
@@ -102,11 +126,14 @@ async function updateKategori(req, res) {
 async function deleteKategori(req, res) {
   try {
     const userId = req.user.id;
-    const kategoriId = req.params.id;
+    const idCheck = parseStrictPositiveInt(req.params.id, "ID kategori");
+    if (idCheck.error) {
+      return res.status(400).json({ status: "error", message: idCheck.error });
+    }
 
     const [result] = await dbPool.query(
       "DELETE FROM kategori_topik WHERE id = ? AND user_id = ?",
-      [kategoriId, userId],
+      [idCheck.value, userId],
     );
 
     if (result.affectedRows === 0) {
