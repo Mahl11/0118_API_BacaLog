@@ -116,8 +116,9 @@
 | **Pertemuan 9** | 28 November 2026 | Pemisahan & modularisasi backend API (`config`, `middleware`, `controllers`, `routes`, `tests`), verifikasi 28 endpoint REST API (27 endpoint SRS + `/api/health`), dan smoke test otomatis (`22/22` lulus). | `c22fef3`, `ebd86a4`, `e61f033`, `7f4dfe1`, `8fdad82`, `a6d3c3a`, `85ba124`, `a26820e`, `4a57ca7` |
 | **Pertemuan 10** | 2 Desember 2026 | Penambahan cakupan smoke test filter folder `kategori_id` pada `GET /api/bacaan` (24/24 lulus) serta pembaruan dokumentasi parameter endpoint API agar selaras dengan SRS v1.1 dan fitur foldering aplikasi mobile. | `f50d796` |
 | **Pertemuan 11** | 12 Desember 2026 | Penguatan validasi input backend (`validators.js` untuk batas panjang `VARCHAR`, spasi kosong, angka ketat tanpa campuran huruf/overflow `INT`, tanggal kalender ISO, dan parameter query/path aman) serta perluasan `smoke_test.js` (`39/39` lulus). | `24db1e0`, `aec5f23`, `da6800b`, `9d1ef4b` |
-| **Pertemuan 12** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
-| **Pertemuan 13** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
+| **Pertemuan 12** | 13–14 Desember 2026 | Sinkronisasi konsumsi endpoint REST API dan filter folder/status oleh seluruh layar antarmuka BacaLog Modern di aplikasi Android. | `eeae522` |
+| **Pertemuan 13–15** | 15–25 Desember 2026 | Pengujian integrasi end-to-end server Express (port `5000`) dan database MySQL (`bacalog_db` di port `3306`) dengan aplikasi Android emulator (JWT Refresh Token, validasi negatif input, & pencatatan progres PDF). | `eeae522` |
+| **Pertemuan 16** | 25–29 Desember 2026 | Verifikasi ulang **39/39 smoke test API lulus** (`npm test`), audit `.gitignore` / `.env` / `database.sql`, serta finalisasi `README.md` siap pengumpulan Project Akhir. | _(lihat HEAD `main`)_ |
 | **Pertemuan 14** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
 | **Pertemuan 15** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
 | **Pertemuan 16** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
