@@ -119,6 +119,3 @@
 | **Pertemuan 12** | 13–14 Desember 2026 | Sinkronisasi konsumsi endpoint REST API dan filter folder/status oleh seluruh layar antarmuka BacaLog Modern di aplikasi Android. | `eeae522` |
 | **Pertemuan 13–15** | 15–25 Desember 2026 | Pengujian integrasi end-to-end server Express (port `5000`) dan database MySQL (`bacalog_db` di port `3306`) dengan aplikasi Android emulator (JWT Refresh Token, validasi negatif input, & pencatatan progres PDF). | `eeae522` |
 | **Pertemuan 16** | 25–29 Desember 2026 | Verifikasi ulang **39/39 smoke test API lulus** (`npm test`), audit `.gitignore` / `.env` / `database.sql`, serta finalisasi `README.md` siap pengumpulan Project Akhir. | _(lihat HEAD `main`)_ |
-| **Pertemuan 14** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
-| **Pertemuan 15** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
-| **Pertemuan 16** | Desember 2026 | *Akan diperbarui sesuai progres mingguan bulan Desember.* | - |
