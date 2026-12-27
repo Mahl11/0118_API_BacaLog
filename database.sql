@@ -78,10 +78,10 @@ CREATE TABLE IF NOT EXISTS `catatan_fokus` (
     CONSTRAINT `fk_fokus_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Data Awal Pengujian (Seeder Demo)
+-- Data Awal Pengujian (Seeder Demo: email = ilham@bacalog.com | password = bacalog2026)
 INSERT INTO `users` (`id`, `nama`, `email`, `password`, `bio_belajar`) 
-VALUES (1, 'Ilham Saputra', 'ilham@bacalog.com', '$2b$10$wE0p7Q43Q.mX4c9U7V.Jv.3JbU5E0/8U1u8g6y4Q0Y/m0vQnB8bKe', 'Fokus belajar Jetpack Compose & Arsitektur MVVM')
-ON DUPLICATE KEY UPDATE `nama` = VALUES(`nama`);
+VALUES (1, 'Ilham Saputra', 'ilham@bacalog.com', '$2b$10$X2Mo4dpUTttLpz2NMlABXOvxOboESiMo/BCj8ih95g8gO7nfwJcEC', 'Fokus belajar Jetpack Compose & Arsitektur MVVM')
+ON DUPLICATE KEY UPDATE `nama` = VALUES(`nama`), `password` = VALUES(`password`);
 
 INSERT INTO `kategori_topik` (`id`, `user_id`, `nama_topik`, `deskripsi`) VALUES
 (1, 1, 'Pengembangan Android', 'Topik seputar Kotlin, Jetpack Compose, dan arsitektur aplikasi mobile.'),
