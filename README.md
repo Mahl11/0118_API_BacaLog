@@ -41,6 +41,8 @@
 │   │   ├── targetRoutes.js
 │   │   ├── profilRoutes.js
 │   │   └── index.js            # Router utama /api + GET /api/health
+│   ├── utils/
+│   │   └── validators.js       # Validasi input server-side (teks, INT32, ISO date, email)
 │   └── app.js                  # Inisialisasi instance Express & middleware
 ├── tests/
 │   └── smoke_test.js           # Pengujian otomatis registrasi route, validasi, & otorisasi JWT
@@ -71,7 +73,7 @@
 | **Bacaan** | `POST` | `/api/bacaan` | Bearer JWT | Tambah bahan bacaan baru |
 | **Bacaan** | `PUT` | `/api/bacaan/{id}` | Bearer JWT | Ubah bahan bacaan & status |
 | **Bacaan** | `DELETE` | `/api/bacaan/{id}` | Bearer JWT | Hapus bahan bacaan (`CASCADE`) |
-| **Progres** | `GET` | `/api/progres?search=` | Bearer JWT | Daftar & pencarian log progres belajar |
+| **Progres** | `GET` | `/api/progres?search=&bacaan_id=` | Bearer JWT | Daftar, pencarian log progres, & filter per bahan bacaan |
 | **Progres** | `POST` | `/api/progres` | Bearer JWT | Tambah log progres & sinkron status baca |
 | **Progres** | `PUT` | `/api/progres/{id}` | Bearer JWT | Ubah ringkasan & halaman dicapai |
 | **Progres** | `DELETE` | `/api/progres/{id}` | Bearer JWT | Hapus log catatan progres |
@@ -118,4 +120,4 @@
 | **Pertemuan 11** | 12 Desember 2026 | Penguatan validasi input backend (`validators.js` untuk batas panjang `VARCHAR`, spasi kosong, angka ketat tanpa campuran huruf/overflow `INT`, tanggal kalender ISO, dan parameter query/path aman) serta perluasan `smoke_test.js` (`39/39` lulus). | `24db1e0`, `aec5f23`, `da6800b`, `9d1ef4b` |
 | **Pertemuan 12** | 13–14 Desember 2026 | Sinkronisasi konsumsi endpoint REST API dan filter folder/status oleh seluruh layar antarmuka BacaLog Modern di aplikasi Android. | `eeae522` |
 | **Pertemuan 13–15** | 15–25 Desember 2026 | Pengujian integrasi end-to-end server Express (port `5000`) dan database MySQL (`bacalog_db` di port `3306`) dengan aplikasi Android emulator (JWT Refresh Token, validasi negatif input, & pencatatan progres PDF). | `eeae522` |
-| **Pertemuan 16** | 25–29 Desember 2026 | Verifikasi ulang **39/39 smoke test API lulus** (`npm test`), audit `.gitignore` / `.env` / `database.sql`, serta finalisasi `README.md` siap pengumpulan Project Akhir. | _(lihat HEAD `main`)_ |
+| **Pertemuan 16** | 25–29 Desember 2026 | Verifikasi ulang **39/39 smoke test API lulus** (`npm test`), audit `.gitignore` / `.env` / `database.sql`, serta finalisasi `README.md` siap pengumpulan Project Akhir. | `467e5c6`, `b7b5f9e` |
